@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException, Query, Path
-from services.products import get_all_products
-from uuid import UUID
+from services.products import get_all_products, add_product, remove_product
+from uuid import UUID, uuid4
 from schema.product import Product
+from datetime import datetime
 
 app = FastAPI()
 
@@ -83,7 +84,7 @@ def get_product_by_id(
     product_id: UUID = Path(
         ..., 
         description="UUID of the product",
-        example="0005a4ea-ce3f-4dd7-bee0-f4ccc70fea6a"
+        examples="0005a4ea-ce3f-4dd7-bee0-f4ccc70fea6a"
     )
 ):
     products = get_all_products()
@@ -97,4 +98,22 @@ def get_product_by_id(
 
 @app.post("/products", status_code=201)
 def create_product(product: Product):
-    return product
+    product_dict = product.model_dump(mode="json")
+    product_dict["id"] = str(uuid4())
+    product_dict["created_at"] = datetime.utcnow().isoformat() + "Z"
+    try:
+        add_product(product_dict)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return product.model_dump(mode="json")
+
+@app.delete("/products/{product_id}")
+def delete_product(product_id: UUID = Path(
+    ...,
+    description="Product ID",
+)):
+    try:
+        res = remove_product(str(product_id))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return res
